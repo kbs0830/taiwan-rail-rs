@@ -1,0 +1,21 @@
+[licenses]
+version = 2
+# 只列寬鬆授權；GPL／AGPL／LGPL 一律不在清單上（「A OR LGPL」這種可以選清單內那個的照樣過）
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "Zlib",
+  "Unicode-3.0",
+]
+# 這份清單給很多專案共用，某個專案用不到某一項是正常的
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

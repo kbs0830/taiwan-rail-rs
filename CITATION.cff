@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Taiwan Rail Engineering Toolkit"
+type: software
+authors:
+  - family-names: LI
+    given-names: PINGWEI
+version: 0.1.0
+url: "https://kbs0830.com"
+license:
+  - MIT
+  - Apache-2.0
+keywords:
+  - railway
+  - signalling
+  - delay propagation
+  - RAPTOR
+  - WebAssembly
