@@ -34,6 +34,7 @@ cargo test --workspace --all-features
 cargo run -p rail-lab --example rail_lab_quickstart
 cargo run -p rail-resilience --example rail_resilience_quickstart
 cargo run -p transit-raptor --example transit_raptor_quickstart
+cargo run -p transit-raptor --example mcraptor_pareto        # 時間 × 成本 × 轉乘，含中斷繞道
 ```
 
 瀏覽器（WebAssembly；不需要任何相依）。想用 `wasm-bindgen` 打包的話，三個 crate 各有預設關閉的 `wasm` feature，提供一層薄封裝。原本的 C ABI：

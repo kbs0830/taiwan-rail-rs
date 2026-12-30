@@ -2,6 +2,7 @@
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
+use transit_raptor::mcraptor::{CostModel, McSearch, QueryOptions};
 use transit_raptor::net::{Graph, Place, Station, Stop, Trip, Walk};
 use transit_raptor::raptor::{Search, Timetable};
 use transit_raptor::{DAYS, wire};
@@ -38,6 +39,15 @@ fn graph() -> Graph {
     Graph { stations, trips, walks }
 }
 
+/// 坐越遠越貴；班次分三種價位，晚一班可能比較便宜
+struct Fares;
+
+impl CostModel for Fares {
+    fn ride(&self, trip: u32, on: u32, off: u32) -> u32 {
+        50 + (off - on) * (10 + trip % 3 * 5)
+    }
+}
+
 fn benches(c: &mut Criterion) {
     let graph = graph();
     let data = wire::encode(&graph).expect("合成班表可以編碼");
@@ -51,6 +61,15 @@ fn benches(c: &mut Criterion) {
             search.best()[PER_LINE as usize * LINES as usize - 1]
         })
     });
+    let (mut multi, options) = (McSearch::default(), QueryOptions::default());
+    c.bench_function("raptor/mc_query", |b| {
+        b.iter(|| {
+            multi.run(&table, black_box(0), 28_800, u32::MAX, &options, &Fares);
+            multi.front(PER_LINE * LINES - 1).len()
+        })
+    });
+    let points: usize = (0..PER_LINE * LINES).map(|s| multi.front(s).len()).sum();
+    println!("raptor/mc_query: {points} Pareto solutions over {} stations", PER_LINE * LINES);
 }
 
 criterion_group! {

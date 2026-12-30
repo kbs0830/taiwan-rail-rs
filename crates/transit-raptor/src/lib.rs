@@ -24,6 +24,7 @@
 
 #![deny(missing_docs)]
 
+pub mod mcraptor;
 pub mod net;
 #[doc(hidden)]
 pub mod oracle;

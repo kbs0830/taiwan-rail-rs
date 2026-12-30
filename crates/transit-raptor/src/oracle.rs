@@ -4,7 +4,8 @@
 //! 照代價由小到大展開（0-1 BFS），第一次到達就是最少搭幾次。同一站同一代價再取最早的時刻。
 
 use crate::net::{DAY, Graph};
-use std::collections::{HashSet, VecDeque};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashSet, VecDeque};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Node {
@@ -77,4 +78,72 @@ pub fn pareto(g: &Graph, days: &[i32], origin: u32, depart: i32, mask: u32, hori
         }
     }
     out
+}
+
+/// 多準則對照的一個解：（搭幾次, 抵達時刻, 成本）
+pub type Point = (u32, i32, u32);
+
+/// 多準則對照的限制。停駛的路線在這裡直接給「哪幾筆班次不開」
+pub struct Limits<'a> {
+    pub blocked_edges: &'a [(u32, u32)],
+    pub cancelled: &'a [bool],
+    pub max_rides: u32,
+    pub max_cost: u32,
+}
+
+/// `mcraptor` 的對照：標籤照（時間, 成本, 搭幾次）由小到大定案的 Dijkstra。不分組路線、不分輪，
+/// 上車後一站一站往後坐。`ride(班次, 上車停靠, 下車停靠)`、`walk(起, 訖, 秒)` 是每一段的成本
+#[must_use]
+pub fn multi(
+    g: &Graph,
+    days: &[i32],
+    (origin, depart, mask): (u32, i32, u32),
+    limits: &Limits<'_>,
+    ride: &dyn Fn(u32, u32, u32) -> u32,
+    walk: &dyn Fn(u32, u32, i32) -> u32,
+) -> Vec<Vec<Point>> {
+    // 每站所有的上車點：（班次, 平移, 第幾站）
+    let mut calls = vec![Vec::new(); g.stations.len()];
+    for (i, t) in g.trips.iter().enumerate() {
+        if mask >> t.system & 1 == 0 || limits.cancelled[i] {
+            continue;
+        }
+        for (p, s) in t.stops.iter().enumerate() {
+            calls[s.station as usize].extend(days.iter().map(|&d| (i, d, p)));
+        }
+    }
+    // （時間, 成本, 搭幾次, 不是起點, 站）
+    let mut heap = BinaryHeap::from([Reverse((depart, 0u32, 0u32, false, origin))]);
+    let mut settled: Vec<Vec<Point>> = vec![Vec::new(); g.stations.len()];
+    while let Some(Reverse((time, cost, rides, moved, station))) = heap.pop() {
+        let s = station as usize;
+        if cost > limits.max_cost || settled[s].iter().any(|&(r, a, c)| r <= rides && a <= time && c <= cost) {
+            continue;
+        }
+        settled[s].push((rides, time, cost));
+        for w in g.walks.iter().filter(|w| w.from == station) {
+            heap.push(Reverse((time + w.seconds, cost.saturating_add(walk(w.from, w.to, w.seconds)), rides, true, w.to)));
+        }
+        if rides >= limits.max_rides {
+            continue;
+        }
+        let ready = time + if moved { g.stations[s].change } else { 0 };
+        for &(trip, d, on) in &calls[s] {
+            let stops = &g.trips[trip].stops;
+            if stops[on].dep + d * DAY < ready {
+                continue;
+            }
+            // 第一個中斷的區間之後，這一班整個取消
+            let shut = (0..stops.len() - 1).find(|&p| limits.blocked_edges.contains(&(stops[p].station, stops[p + 1].station)));
+            let last = shut.unwrap_or(stops.len() - 1);
+            for (off, stop) in stops.iter().enumerate().take(last + 1).skip(on + 1) {
+                let total = cost.saturating_add(ride(trip as u32, on as u32, off as u32));
+                heap.push(Reverse((stop.arr + d * DAY, total, rides + 1, true, stop.station)));
+            }
+        }
+    }
+    for list in &mut settled {
+        list.sort_unstable();
+    }
+    settled
 }

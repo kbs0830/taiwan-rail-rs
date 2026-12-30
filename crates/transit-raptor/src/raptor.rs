@@ -16,27 +16,29 @@ pub const NEVER: i32 = i32::MAX;
 const NONE: u32 = u32::MAX;
 
 #[derive(Clone, Copy)]
-struct Time {
-    arr: i32,
-    dep: i32,
+pub(crate) struct Time {
+    pub(crate) arr: i32,
+    pub(crate) dep: i32,
 }
 
 /// 停靠站完全一樣、而且後車不會超過前車的一組班次。會超車的拆到另一組
-struct Route {
-    system: u8,
-    stops: Vec<u32>,
+pub(crate) struct Route {
+    pub(crate) system: u8,
+    /// 停靠順序（連同運具）的編號：同一順序因為超車拆成的幾組共用一個
+    pub(crate) line: u32,
+    pub(crate) stops: Vec<u32>,
     /// 班次 × 停靠站，班次照時間排
     times: Vec<Time>,
     /// 每一班是 `Graph::trips` 的第幾筆、平移了幾天
-    trips: Vec<(u32, i32)>,
+    pub(crate) trips: Vec<(u32, i32)>,
 }
 
 impl Route {
-    fn time(&self, trip: usize, pos: usize) -> Time {
+    pub(crate) fn time(&self, trip: usize, pos: usize) -> Time {
         self.times[trip * self.stops.len() + pos]
     }
     /// 在第 `pos` 站，`ready` 之後最早開的那一班（只看 `below` 之前的）
-    fn first(&self, pos: usize, ready: i32, below: usize) -> usize {
+    pub(crate) fn first(&self, pos: usize, ready: i32, below: usize) -> usize {
         let (mut lo, mut hi) = (0, below);
         while lo < hi {
             let mid = (lo + hi) / 2;
@@ -51,10 +53,14 @@ type Groups = HashMap<(u8, Vec<u32>), Vec<(u32, i32)>>;
 
 /// 由 `Graph` 建好的查詢索引
 pub struct Timetable {
-    change: Vec<i32>,
-    routes: Vec<Route>,
+    pub(crate) change: Vec<i32>,
+    pub(crate) routes: Vec<Route>,
     /// 每站：經過它的（路線, 第幾站）。環狀線同一站會出現兩次，只留最前面的
-    at: Vec<Vec<(u32, u32)>>,
+    pub(crate) at: Vec<Vec<(u32, u32)>>,
+    /// 每一筆班次的停靠順序編號（`Route::line`）
+    line_of_trip: Vec<u32>,
+    /// 每站直接相連的步行邊（沒有補閉包；多準則查詢要分段算成本）
+    pub(crate) direct: Vec<Vec<(u32, i32)>>,
     /// 每站走得到的（站, 秒），已經補成閉包
     walks: Vec<Vec<(u32, i32)>>,
 }
@@ -96,8 +102,18 @@ impl Timetable {
         }
         let mut groups: Vec<_> = groups.into_iter().collect();
         groups.sort_unstable();
+        // 每筆班次的路線編號就是它那組停靠順序排序後的位置（整班被 `days` 濾掉的也查得到）
+        let line_of_trip = g
+            .trips
+            .iter()
+            .map(|t| {
+                let key = (t.system, t.stops.iter().map(|s| s.station).collect::<Vec<_>>());
+                groups.binary_search_by(|x| x.0.cmp(&key)).map_or(0, |i| i as u32)
+            })
+            .collect();
         let mut routes: Vec<Route> = Vec::new();
-        for ((system, stops), mut trips) in groups {
+        for (line, ((system, stops), mut trips)) in groups.into_iter().enumerate() {
+            let line = line as u32;
             let shift = |&(i, d): &(u32, i32)| g.trips[i as usize].stops.iter().map(move |s| Time { arr: s.arr + d * DAY, dep: s.dep + d * DAY });
             trips.sort_by_key(|t| (shift(t).map(|x| x.dep).next(), shift(t).map(|x| x.arr).next_back(), *t));
             let first = routes.len();
@@ -109,7 +125,7 @@ impl Timetable {
                     r.times.extend(times);
                     r.trips.push(t);
                 } else {
-                    routes.push(Route { system, stops: stops.clone(), times, trips: vec![t] });
+                    routes.push(Route { system, line, stops: stops.clone(), times, trips: vec![t] });
                 }
             }
         }
@@ -123,7 +139,12 @@ impl Timetable {
                 }
             }
         }
-        Self { change: g.stations.iter().map(|s| s.change).collect(), routes, at, walks: closure(n, &g.walks) }
+        let mut direct = vec![Vec::new(); n];
+        for w in &g.walks {
+            direct[w.from as usize].push((w.to, w.seconds));
+        }
+        let change = g.stations.iter().map(|s| s.change).collect();
+        Self { change, routes, at, line_of_trip, direct, walks: closure(n, &g.walks) }
     }
 
     /// 車站數
@@ -135,6 +156,12 @@ impl Timetable {
     #[must_use]
     pub fn routes(&self) -> usize {
         self.routes.len()
+    }
+    /// `Graph::trips` 第 `trip` 筆所屬路線的編號（停靠順序與運具都相同的班次同一個編號），給
+    /// [`QueryOptions::blocked_routes`](crate::mcraptor::QueryOptions::blocked_routes) 用。沒有這一班就是 `None`
+    #[must_use]
+    pub fn route_of(&self, trip: u32) -> Option<u32> {
+        self.line_of_trip.get(trip as usize).copied()
     }
     /// 閉包之後有幾條步行邊
     #[must_use]

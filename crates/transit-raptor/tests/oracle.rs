@@ -224,3 +224,25 @@ fn before_midnight_uses_todays_trains() {
     s.run(&t, 0, 0, 2);
     assert_eq!(s.best()[1], NEVER);
 }
+
+/// 單準則查詢的結果（Pareto 集合與每一段走法）鎖住：加多準則之前算出來的指紋，之後改共用的索引不能讓它變
+#[test]
+fn single_criterion_results_are_frozen() {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    let mut search = Search::default();
+    for seed in 1..=NETWORKS {
+        let g = network(seed);
+        let table = Timetable::new(&g, &DAYS);
+        let mut r = Rng::new(seed + 2_000_000);
+        for _ in 0..QUERIES {
+            search.run(&table, r.to(g.stations.len() as i32) as u32, r.to(1440) * 60, u32::MAX);
+            for s in 0..g.stations.len() as u32 {
+                for (k, at) in search.pareto(s) {
+                    let line = format!("{s} {k} {at} {:?}", search.journey(&table, &g, s, k));
+                    hash = line.bytes().fold(hash, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+                }
+            }
+        }
+    }
+    assert_eq!(hash, 0x5918_04d6_7934_0d38);
+}

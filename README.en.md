@@ -32,6 +32,7 @@ cargo test --workspace --all-features
 cargo run -p rail-lab --example rail_lab_quickstart
 cargo run -p rail-resilience --example rail_resilience_quickstart
 cargo run -p transit-raptor --example transit_raptor_quickstart
+cargo run -p transit-raptor --example mcraptor_pareto        # time x cost x transfers, with closures
 
 rustup target add wasm32-unknown-unknown
 cargo build --workspace --lib --release --target wasm32-unknown-unknown
