@@ -5,10 +5,22 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-publish.workspace = true
+repository.workspace = true
+homepage = "https://kbs0830.com/land/rail-reach"
+documentation = "https://docs.rs/transit-raptor"
+readme = "README.md"
+keywords = ["raptor", "routing", "transit", "timetable", "wasm"]
+categories = ["algorithms", "science::geo", "wasm"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[features]
+# Thin `wasm-bindgen` wrapper (the `wasm` module). Off by default: the library has no dependencies without it.
+wasm = ["dep:wasm-bindgen"]
+
+[dependencies]
+wasm-bindgen = { version = "0.2", optional = true }
 
 [lints]
 workspace = true

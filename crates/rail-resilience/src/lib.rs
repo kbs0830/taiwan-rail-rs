@@ -3,11 +3,31 @@
 //! 給瀏覽器的介面：`input(長度)` 要一塊空間、把 `wire` 格式寫進去、`load()`；之後每次
 //! `run(策略, 事故種類, 邊, 開始秒, 持續秒)`，再從 `output()` 讀 i32：總晚點秒、受影響班次、恢復秒、硬放行次數、每班終點晚點秒。
 //! 核心沒有 unsafe；匯出函式的 `unsafe(no_mangle)` 只是 Rust 2024 的屬性寫法，沒有操作指標。
+//!
+//! # 範例
+//!
+//! ```
+//! use rail_resilience::net::{Edge, Network, Stop, Train};
+//! use rail_resilience::sim::{Effect, Incident, Model, Params, Strategy};
+//!
+//! // 合成路網：兩個節點、一條單線，一班車
+//! let net = Network { nodes: 2, edges: vec![Edge { a: 0, b: 1, metres: 3000, kind: 0, single: true }] };
+//! let stops = vec![Stop { node: 0, arr: 0, dep: 0 }, Stop { node: 1, arr: 300, dep: 300 }];
+//! let train = Train { class: 0, express: false, line: 0, stops };
+//! let model = Model::new(&net, &[train], Params::default());
+//! let closure = Incident { edge: 0, effect: Effect::Closure, start: 0, duration: 600 };
+//! assert!(model.run(Some(closure), Strategy::Overtake).total > 0);
+//! assert_eq!(model.run(None, Strategy::Overtake).total, 0);
+//! ```
+
+#![deny(missing_docs)]
 
 #[doc(hidden)]
 pub mod check;
 pub mod net;
 pub mod sim;
+#[cfg(feature = "wasm")]
+pub mod wasm;
 pub mod wire;
 
 use sim::{Effect, Incident, Model, Params, Strategy};

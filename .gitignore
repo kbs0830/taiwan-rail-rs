@@ -1,1 +1,5 @@
 target/
+
+# Written by cargo-cyclonedx in the release workflow
+*.cdx.json
+dist/

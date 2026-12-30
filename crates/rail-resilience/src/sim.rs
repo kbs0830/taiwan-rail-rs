@@ -18,6 +18,7 @@ pub struct Params {
     pub meet: i32,
     /// 終點折返：間隔在這個範圍內的兩班同車種才接成同一組車
     pub turn_min: i32,
+    /// 折返間隔的上限（秒）
     pub turn_max: i32,
     /// 停站最少停多久（表定比這短就照表定）
     pub dwell_floor: i32,
@@ -44,6 +45,7 @@ impl Default for Params {
     }
 }
 
+/// 事故的影響方式
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Effect {
     /// 這段時間不能進入這條邊（已經在裡面的不受影響）
@@ -52,11 +54,16 @@ pub enum Effect {
     Slow,
 }
 
+/// 一起事故
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Incident {
+    /// 受影響的邊
     pub edge: u32,
+    /// 影響方式
     pub effect: Effect,
+    /// 開始時刻（秒）
     pub start: i32,
+    /// 持續多久（秒）
     pub duration: i32,
 }
 
@@ -129,6 +136,7 @@ pub struct Model {
     previous: Vec<Option<u32>>,
 }
 
+/// 一次模擬的結果
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
     /// 每班車終點晚幾秒
@@ -146,6 +154,7 @@ pub struct Outcome {
 const LATE: i32 = 60;
 
 impl Model {
+    /// 展開班表、建好模擬需要的索引
     pub fn new(net: &Network, trains: &[Train], params: Params) -> Self {
         let legs = net.expand(trains);
         let mut queues = vec![Vec::new(); net.edges.len() * 2];
@@ -214,14 +223,17 @@ impl Model {
         }
     }
 
+    /// 每班車展開後的每一段
     pub fn legs(&self) -> &[Vec<Leg>] {
         &self.legs
     }
 
+    /// 每班車折返接續的前一班車
     pub fn previous(&self) -> &[Option<u32>] {
         &self.previous
     }
 
+    /// 每個節點能不能待避
     pub fn passable(&self) -> &[bool] {
         &self.passable
     }
@@ -242,6 +254,7 @@ impl Model {
         leg.edge as usize * 2 + usize::from(!self.single[leg.edge as usize] && !leg.forward)
     }
 
+    /// 照指定的事故與策略跑一次
     pub fn run(&self, incident: Option<Incident>, strategy: Strategy) -> Outcome {
         let mut run = Run::new(self, incident, strategy);
         let forced = run.go();

@@ -11,10 +11,14 @@ const TABLE_STEP: f64 = 0.1;
 /// 實際煞車最多可以比規劃的常用煞車大多少
 const TRIM: f64 = 1.05;
 
+/// 一列車的運動狀態
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct State {
+    /// 位置（m）
     pub x: f64,
+    /// 速度（m/s）
     pub v: f64,
+    /// 加速度（m/s²）
     pub a: f64,
 }
 
@@ -26,6 +30,7 @@ pub struct Braking {
 }
 
 impl Braking {
+    /// 照列車參數建煞停距離表
     pub fn new(p: &Params) -> Self {
         let n = (p.vmax * 1.05 / TABLE_STEP) as usize + 4;
         let mut table = Vec::with_capacity(n);
@@ -102,6 +107,7 @@ pub struct Limits {
     pub stop: f64,
     /// 號誌允許開到哪裡；還沒開始煞車時，反應時間（秒）走掉的距離要先扣掉
     pub authority: f64,
+    /// 反應時間（秒）
     pub reaction: f64,
 }
 

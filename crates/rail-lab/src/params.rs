@@ -2,25 +2,34 @@
 
 /// 輸入陣列的長度
 pub const INPUTS: usize = 32;
+/// 一次模擬最多幾班車
 pub const MAX_TRAINS: usize = 10;
+/// 一次模擬最多幾站
 pub const MAX_STATIONS: usize = 8;
 const G: f64 = 9.81;
 
+/// 一組列車、線路與號誌參數
 #[derive(Clone, Copy, Debug)]
 pub struct Params {
     /// 列車：質量 kg、長度 m、最高速度 m/s
     pub mass: f64,
+    /// 車長（m）
     pub length: f64,
+    /// 最高速度（m/s）
     pub vmax: f64,
     /// 平直軌道的起動加速度 m/s²、牽引功率 W
     pub a_start: f64,
+    /// 牽引功率（W）
     pub power: f64,
     /// Davis 行車阻力 R = A + Bv + Cv²（N，v 用 m/s）
     pub davis: [f64; 3],
     /// 常用煞車：`v_low` 以下是 `b_low`，到 `v_high` 線性變成 `b_high`
     pub b_low: f64,
+    /// 高速段的常用煞車減速度（m/s²）
     pub b_high: f64,
+    /// 煞車減速度開始遞減的速度（m/s）
     pub v_low: f64,
+    /// 煞車減速度降到高速值的速度（m/s）
     pub v_high: f64,
     /// 加速度變化率上限 m/s³
     pub jerk: f64,
@@ -28,24 +37,37 @@ pub struct Params {
     pub grade: f64,
     /// 路線：站數、站距 m、表定停站秒數、其中可以縮短的秒數
     pub stations: usize,
+    /// 站距（m）
     pub spacing: f64,
+    /// 停站時間（秒）
     pub dwell: f64,
+    /// 誤點時停站最多能省幾秒
     pub recovery: f64,
     /// 班表：班距 s、幾班、第 1 班多停幾秒、停在哪一站（0 是起點）
     pub headway: f64,
+    /// 列車班數
     pub trains: usize,
+    /// 延誤幾秒
     pub delay: f64,
+    /// 在第幾站延誤
     pub delay_at: usize,
     /// 號誌：安全餘裕 m、前車位置多久後傳到後車 s、司機確認號誌 s、車上設備反應 s
     pub margin: f64,
+    /// 資訊更新週期（秒）
     pub t_update: f64,
+    /// 司機反應時間（秒）
     pub t_driver: f64,
+    /// 車載設備反應時間（秒）
     pub t_onboard: f64,
     /// 固定閉塞：看得到號誌的距離 m、停在號誌前幾公尺、閉塞長度 m、幾顯示、注意號誌的限速 m/s
     pub sight: f64,
+    /// 號誌與設備的作用時間間隔（秒）
     pub gap: f64,
+    /// 固定閉塞的區間長度（m）
     pub block_fixed: f64,
+    /// 號誌顯示幾位式
     pub aspects: usize,
+    /// 注意號誌的限速（m/s）
     pub caution: f64,
     /// 準移動閉塞的區間長度 m
     pub block_quasi: f64,
@@ -57,6 +79,7 @@ fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
 }
 
 impl Params {
+    /// 把輸入陣列收進合理範圍後建立參數
     pub fn from_input(i: &[f64; INPUTS]) -> Self {
         let kmh = |v: f64, lo: f64, hi: f64| clamp(v, lo, hi) / 3.6;
         let stations = clamp(i[13], 3.0, MAX_STATIONS as f64) as usize;

@@ -41,26 +41,34 @@ pub struct Run {
     pub time: f64,
     /// 牽引做的功、煞車吸收的功 J
     pub traction: f64,
+    /// 煞車吸收的功（J）
     pub braking: f64,
     /// 扣掉回收之後 kWh
     pub net: f64,
     /// 到站以外停了幾次、停了幾秒
     pub stops: u32,
+    /// 到站以外停了幾秒
     pub waited: f64,
     /// 每一步結束時的狀態
     pub trace: Vec<State>,
 }
 
+/// 前車誤點的綠波情境
 pub struct Case {
+    /// 列車與線路參數
     pub p: Params,
+    /// 煞停距離表
     pub brk: Braking,
+    /// 固定閉塞的號誌分段
     pub grid: Grid,
+    /// 再生煞車回收比例（0～1）
     pub regen: f64,
     /// 前車讓出車站那一段的時刻 s；準點時是後車剛好看到注意號誌機之前
     pub clear: f64,
 }
 
 impl Case {
+    /// 建立情境；前車晚 `late` 秒讓出車站，開不到下一站回 `None`
     pub fn new(mut p: Params, regen: f64, late: f64) -> Option<Self> {
         p.grade = 0.0;
         let brk = Braking::new(&p);
@@ -74,6 +82,7 @@ impl Case {
         Some(case)
     }
 
+    /// 把輸入陣列收進合理範圍後建立情境
     pub fn from_input(input: &[f64; WAVE_INPUTS]) -> Option<Self> {
         let mut train = [0.0; INPUTS];
         train.copy_from_slice(&input[..INPUTS]);

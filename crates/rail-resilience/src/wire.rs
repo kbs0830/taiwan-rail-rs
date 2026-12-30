@@ -3,14 +3,17 @@
 
 use crate::net::{Edge, Network, Stop, Train};
 
+/// 二進位格式的版本號
 pub const VERSION: i32 = 1;
 
 /// `decode` 收的上限。超過就當成壞檔：節點數不用任何位元組就能宣告很大；里程、時間太大的話後面相加會溢位
 pub const MAX_NODES: usize = 10_000;
+/// 每條邊長度的上限（公尺），超過就拒收
 pub const MAX_METRES: u32 = 100_000;
 /// 到、開時刻的絕對值上限（秒，30 天）
 pub const MAX_TIME: i32 = 30 * 86_400;
 
+/// 把路網與班表編成 i32 陣列
 pub fn encode(net: &Network, trains: &[Train]) -> Vec<i32> {
     let mut out = vec![VERSION, net.nodes as i32, net.edges.len() as i32];
     for e in &net.edges {

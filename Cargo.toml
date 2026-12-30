@@ -8,8 +8,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 authors = ["PINGWEI LI"]
-# Nothing is published to crates.io.
-publish = false
+repository = "https://github.com/kbs0830/taiwan-rail-rs"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

@@ -6,18 +6,25 @@
 
 use crate::params::Params;
 
+/// 閉塞方式
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
+    /// 固定閉塞
     Fixed,
+    /// 準移動閉塞
     Quasi,
+    /// 移動閉塞
     Moving,
 }
+/// 三種閉塞方式，照輸出順序
 pub const MODES: [Mode; 3] = [Mode::Fixed, Mode::Quasi, Mode::Moving];
 
 /// 分界點 `first + n × len`；每一站的停車點前方剛好有一個分界（出發號誌機），站間平均切
 #[derive(Clone, Copy, Debug)]
 pub struct Grid {
+    /// 第一個分界的位置（m）
     pub first: f64,
+    /// 每一段的長度（m）
     pub len: f64,
     /// 每一個站間切成幾段
     pub per_leg: usize,
@@ -28,6 +35,7 @@ impl Grid {
         let per_leg = ((spacing / block + 1e-9) as usize).max(1);
         Self { first, len: spacing / per_leg as f64, per_leg }
     }
+    /// 第 `i` 個分界的位置（m）
     pub fn at(&self, i: usize) -> f64 {
         self.first + i as f64 * self.len
     }
@@ -42,6 +50,7 @@ impl Grid {
     }
 }
 
+/// 照閉塞方式切出的號誌分段
 pub fn grid(p: &Params, mode: Mode) -> Grid {
     match mode {
         Mode::Fixed => Grid::new(p.spacing, p.block_fixed, p.gap),
@@ -65,7 +74,9 @@ pub fn reaction(p: &Params, mode: Mode) -> f64 {
 /// 後車現在拿到的許可
 #[derive(Clone, Copy, Debug)]
 pub struct Authority {
+    /// 許可開到的位置（m）
     pub end: f64,
+    /// 許可的速限（m/s）
     pub cap: f64,
 }
 

@@ -5,32 +5,47 @@ use std::collections::{BinaryHeap, HashMap};
 
 /// 邊的種類：山海線用來擋掉不會走的那一條
 pub const MOUNTAIN: u8 = 1;
+/// `Edge::kind`：海線
 pub const COAST: u8 = 2;
+/// `Edge::kind`：成追線
 pub const CHENGZHUI: u8 = 3;
 
+/// 路網的一條邊（相鄰兩節點之間的軌道）
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Edge {
+    /// 一端的節點
     pub a: u32,
+    /// 另一端的節點
     pub b: u32,
+    /// 長度（公尺）
     pub metres: u32,
+    /// 種類：0 一般，其他見 `MOUNTAIN` 等常數
     pub kind: u8,
+    /// 是否單線
     pub single: bool,
 }
 
+/// 路網
 #[derive(Debug, Clone, Default)]
 pub struct Network {
+    /// 節點數，節點編號 0 起
     pub nodes: usize,
+    /// 全部的邊
     pub edges: Vec<Edge>,
 }
 
 /// 表定停靠
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stop {
+    /// 停靠的節點
     pub node: u32,
+    /// 表定到達（秒）
     pub arr: i32,
+    /// 表定開出（秒）
     pub dep: i32,
 }
 
+/// 一班列車
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Train {
     /// 車種代碼；折返只接同一個代碼
@@ -39,16 +54,20 @@ pub struct Train {
     pub express: bool,
     /// 時刻表的 Line：1 山線、2 海線
     pub line: u8,
+    /// 依行駛順序的表定停靠
     pub stops: Vec<Stop>,
 }
 
 /// 一班車在一條邊上的一段
 #[derive(Debug, Clone, Copy)]
 pub struct Leg {
+    /// 走的是 `Network::edges` 的第幾條邊
     pub edge: u32,
     /// 從 a 端開往 b 端
     pub forward: bool,
+    /// 進入時的表定時刻（秒）
     pub dep: i32,
+    /// 離開時的表定時刻（秒）
     pub arr: i32,
     /// 到了之後表定停多久（通過＝0）
     pub dwell: i32,

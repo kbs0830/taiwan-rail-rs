@@ -29,6 +29,7 @@ pub const DEMO: [f64; ECO_INPUTS] = {
     out
 };
 
+/// 一段站間的節能駕駛問題
 pub struct Leg {
     p: Params,
     length: f64,
@@ -42,8 +43,11 @@ pub struct Leg {
 /// 一種開法：定速多少、下坡放到多快才煞車、從哪裡開始惰行（m/s、m/s、m）
 #[derive(Clone, Copy, Debug)]
 pub struct Drive {
+    /// 定速（m/s）
     pub cruise: f64,
+    /// 下坡放到多快才煞車（m/s）
     pub hold: f64,
+    /// 從哪個位置開始惰行（m）
     pub coast: f64,
 }
 
@@ -55,14 +59,20 @@ pub fn net_kwh(traction: f64, braking: f64, regen: f64) -> f64 {
 /// 開完一趟的時間 s、牽引做的功 J、煞車吸收的功 J
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Trip {
+    /// 行車時間（秒）
     pub time: f64,
+    /// 牽引做的功（J）
     pub traction: f64,
+    /// 煞車吸收的功（J）
     pub braking: f64,
 }
 
+/// 某個時間限制下找到的最省開法
 #[derive(Clone, Copy, Debug)]
 pub struct Best {
+    /// 開法
     pub drive: Drive,
+    /// 開完一趟的結果
     pub trip: Trip,
 }
 
@@ -104,9 +114,11 @@ impl Leg {
         leg
     }
 
+    /// 每一格的長度（m）
     pub fn dx(&self) -> f64 {
         self.length / CELLS as f64
     }
+    /// 列車最高速度（m/s）
     pub fn vmax(&self) -> f64 {
         self.p.vmax
     }
@@ -175,6 +187,7 @@ impl Leg {
 
     const START: At = At { cell: 0, k: 0.0, trip: Trip { time: 0.0, traction: 0.0, braking: 0.0 } };
 
+    /// 照指定開法跑一趟；開不到終點回 `None`
     pub fn run(&self, d: &Drive) -> Option<Trip> {
         self.finish(Self::START, d)
     }

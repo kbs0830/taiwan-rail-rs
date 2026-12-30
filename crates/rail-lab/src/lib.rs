@@ -3,6 +3,18 @@
 //! 給瀏覽器的介面：把 32 個數字寫進 `input()` 指的位置，呼叫 `run()`，再從 `output()` 讀 f32。
 //! 快慢車待避是 `mixed_input()`＋`mixed()`、節能駕駛是 `eco_input()`＋`eco()`、前車誤點的綠波是 `wave_input()`＋`wave()`，結果一樣從 `output()` 讀。
 //! 核心沒有 unsafe；匯出函式的 `unsafe(no_mangle)` 只是 Rust 2024 的屬性寫法，沒有操作指標。
+//!
+//! # 範例
+//!
+//! ```
+//! use rail_lab::{FORMAT, params::PRESETS, scenario};
+//!
+//! // 內建的參考列車：算三種閉塞的班距與軌跡
+//! let out = scenario(&PRESETS[1]);
+//! assert_eq!(out[0], FORMAT);
+//! ```
+
+#![deny(missing_docs)]
 
 pub mod eco;
 pub mod headway;
@@ -11,6 +23,8 @@ pub mod motion;
 pub mod params;
 pub mod signal;
 pub mod sim;
+#[cfg(feature = "wasm")]
+pub mod wasm;
 pub mod wave;
 
 use eco::ECO_INPUTS;
@@ -28,7 +42,9 @@ pub const FORMAT: f32 = 1.0;
 const SAMPLES: usize = 600;
 /// 模擬時每幾步先記一次（4 步＝1 秒）；輸出的間隔是它的整數倍
 const KEEP: usize = 4;
+/// `scenario` 輸出的檔頭格數
 pub const HEAD: usize = 8;
+/// `scenario` 輸出裡每種閉塞的格數
 pub const PER_MODE: usize = 6;
 
 /// 算一個情境。排列：
@@ -101,7 +117,9 @@ pub fn scenario(input: &[f64; INPUTS]) -> Vec<f32> {
 
 /// 快慢車待避的輸出格式；改了排列就加一。2 是「每一站都給軌跡、不挑最好的」那一種
 pub const MIXED_FORMAT: f32 = 1.0;
+/// 「每一站都給軌跡」的輸出格式版本
 pub const EVERY_FORMAT: f32 = 2.0;
+/// 快慢車待避輸出的檔頭格數
 pub const MIXED_HEAD: usize = 8;
 /// 每個方案幾格
 pub const PER_PLAN: usize = 5;
@@ -221,6 +239,7 @@ pub fn eco_scenario(input: &[f64; ECO_INPUTS]) -> Vec<f32> {
 pub const WAVE_FORMAT: f32 = 1.0;
 /// 綠波的速度曲線幾格（含頭尾）：站距 6 公里時每 50 公尺一格，號誌前的停車點剛好落在格子上
 pub const WAVE_SPEEDS: usize = 121;
+/// 綠波輸出的檔頭格數
 pub const WAVE_HEAD: usize = 5;
 /// 每一種開法幾格
 pub const WAVE_PER_RUN: usize = 7;

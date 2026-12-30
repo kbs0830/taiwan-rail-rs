@@ -11,6 +11,7 @@ use crate::signal::{Grid, Mode, grid};
 
 /// 輸入：慢車 32 格、快車 32 格（路線與號誌一律用慢車那份），再加這些
 pub const EXTRA: usize = 16;
+/// `mixed_scenario` 的輸入個數
 pub const MIXED_INPUTS: usize = INPUTS * 2 + EXTRA;
 /// 這一格是 1：不逐對挑最好的，改成每一站都給軌跡（網頁拖拉用）
 pub const EVERY: usize = INPUTS * 2 + 12;
@@ -19,7 +20,9 @@ const DIVERGE_TRIM: f64 = 0.05;
 const DIVERGE_EARLY: f64 = 2.0;
 const MAX_STEPS: usize = 120_000;
 
+/// 慢車的車種編號
 pub const SLOW: usize = 0;
+/// 快車的車種編號
 pub const FAST: usize = 1;
 
 /// 把兩段常數接起來
@@ -51,19 +54,27 @@ pub const DEMO: [f64; MIXED_INPUTS] = {
     joined(EXPRESS, extra, joined(slow, [], [0.0; MIXED_INPUTS], 0), INPUTS)
 };
 
+/// 快慢車混跑的線路
 pub struct Line {
     /// 慢車、快車
     pub kind: [Params; 2],
+    /// 慢車、快車各自的煞停距離表
     pub brk: [Braking; 2],
     /// 停靠站：第 k 個 bit 是第 k 站（終點一定停）
     pub stops: [u32; 2],
+    /// 號誌分段
     pub grid: Grid,
+    /// 車站數
     pub stations: usize,
+    /// 站距（m）
     pub spacing: f64,
     /// 彎股限速 m/s、道岔區段多長、車尾離開後多久解鎖、轉轍要多久
     pub diverge: f64,
+    /// 道岔區段的長度（m）
     pub zone: f64,
+    /// 車尾離開後多久解鎖（秒）
     pub release: f64,
+    /// 轉轍器扳動時間（秒）
     pub throw: f64,
     /// 延誤的權重：一班慢車、一班快車幾位乘客
     pub weight: [f64; 2],
@@ -72,19 +83,26 @@ pub struct Line {
     front: f64,
 }
 
+/// 一個快慢車待避情境
 pub struct Case {
+    /// 線路
     pub line: Line,
     /// 照發車順序，每班是慢車還是快車
     pub kinds: Vec<usize>,
+    /// 班距（秒）
     pub headway: f64,
+    /// 第幾班車誤點
     pub late: usize,
+    /// 誤點幾秒
     pub late_by: f64,
 }
 
 /// 道岔區段 [from, to]，車頭方向由小到大
 #[derive(Clone, Copy, Debug)]
 pub struct Zone {
+    /// 區段起點（m）
     pub from: f64,
+    /// 區段終點（m）
     pub to: f64,
 }
 
@@ -93,6 +111,7 @@ fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
 }
 
 impl Case {
+    /// 把輸入陣列收進合理範圍後建立情境
     pub fn from_input(input: &[f64; MIXED_INPUTS]) -> Self {
         let part = |from: usize| {
             let mut a = [0.0; INPUTS];
@@ -146,13 +165,16 @@ impl Case {
 }
 
 impl Line {
+    /// 第 `k` 站的位置（m）
     pub fn at(&self, k: usize) -> f64 {
         k as f64 * self.spacing
     }
+    /// 第 `k` 站進站端的道岔區段
     pub fn entry(&self, k: usize) -> Zone {
         let to = self.at(k) - self.back;
         Zone { from: to - self.zone, to }
     }
+    /// 第 `k` 站出站端的道岔區段
     pub fn exit(&self, k: usize) -> Zone {
         let from = self.at(k) + self.front;
         Zone { from, to: from + self.zone }
@@ -206,13 +228,18 @@ struct Switch {
     ready: f64,
 }
 
+/// 混跑模擬裡的一班車
 #[derive(Clone)]
 pub struct Train {
+    /// 車種：`SLOW` 或 `FAST`
     pub kind: usize,
     /// 在哪一站走側線
     pub side: usize,
+    /// 目前的運動狀態
     pub state: State,
+    /// 是否已經進入線上
     pub present: bool,
+    /// 是否已經開出模型
     pub gone: bool,
     /// 下一個停的站
     pub next: usize,
@@ -221,10 +248,12 @@ pub struct Train {
     pub limit: f64,
     /// 每一站的到、離站時刻；不停的站是 NaN
     pub arrive: Vec<f64>,
+    /// 每一站的離站時刻（秒）；不停的站是 NaN
     pub depart: Vec<f64>,
 }
 
 impl Train {
+    /// 車尾位置（m）
     pub fn tail(&self, l: &Line) -> f64 {
         if self.gone {
             f64::INFINITY
@@ -400,10 +429,15 @@ fn simulate_while(l: &Line, kinds: &[usize], plan: &Plan, starts: &[Start], mut 
 
 /// 一班車自己跑：第 0 筆是時刻 0
 pub struct Solo {
+    /// 車種：`SLOW` 或 `FAST`
     pub kind: usize,
+    /// 在哪一站走側線
     pub side: usize,
+    /// 每一步的運動狀態
     pub states: Vec<State>,
+    /// 每一站的到站時刻（秒）
     pub arrive: Vec<f64>,
+    /// 每一站的離站時刻（秒）
     pub depart: Vec<f64>,
 }
 
@@ -436,7 +470,9 @@ pub fn solo(l: &Line, kind: usize, side: usize) -> Option<Solo> {
 /// 兩種延誤：到終點晚幾秒的總和；每班乘客數 × 各停靠站平均晚幾秒的總和
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cost {
+    /// 到終點晚幾秒的總和
     pub trains: f64,
+    /// 乘客數乘上平均晚幾秒的總和
     pub riders: f64,
 }
 
@@ -464,10 +500,13 @@ pub fn uniform(c: &Case, station: usize) -> Plan {
     (0..c.kinds.len()).map(|i| if pairs.contains(&i) { station } else { 0 }).collect()
 }
 
+/// 待避站的搜尋結果
 pub struct Search {
     /// 第 0 個是不待避，之後是每一個中間站；跑不完的是 None
     pub uniform: Vec<Option<Cost>>,
+    /// 找到的最好方案
     pub best: Plan,
+    /// 最好方案的延誤；跑不完是 `None`
     pub cost: Option<Cost>,
 }
 
@@ -696,13 +735,16 @@ pub fn compress(l: &Line, paths: &mut Paths, kinds: &[usize], plan: &Plan) -> Op
     Some(out)
 }
 
+/// 容量佔用的計算結果
 #[derive(Clone, Copy, Debug)]
 pub struct Occupancy {
     /// 這一組車壓縮後佔用幾秒（到下一組的第一班可以開為止）、佔用率
     pub seconds: f64,
+    /// 佔用率
     pub rate: f64,
     /// 只跑慢車時的最小間隔、多跑一班快車等於少跑幾班慢車（沒有快車時是 0）
     pub slow_only: f64,
+    /// 多跑一班快車等於少跑幾班慢車
     pub slow_lost: f64,
 }
 

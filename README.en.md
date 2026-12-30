@@ -45,6 +45,8 @@ const length = x.run();
 const output = new Float32Array(x.memory.buffer, x.output(), length); // layout: src/lib.rs
 ```
 
+Each crate also has an off-by-default `wasm` feature with a thin `wasm-bindgen` wrapper; the C ABI above needs no dependencies.
+
 ## Measurements
 
 Size of the release build above, rustc 1.100.1, 2026-12-28 (other versions differ slightly):

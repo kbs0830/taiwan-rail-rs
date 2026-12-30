@@ -13,6 +13,11 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - run: cargo test --workspace --all-features
       - run: cargo build --workspace --lib --release --target wasm32-unknown-unknown
+      - run: cargo check --workspace --lib --all-features --target wasm32-unknown-unknown
+      - run: cargo test --workspace --all-features --doc
+      - run: cargo doc --workspace --all-features --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
       - run: cargo install cargo-deny --locked --version 0.22.3
       - run: cargo deny check licenses bans sources
   fuzz:

@@ -9,9 +9,11 @@ use crate::signal::{Grid, Mode, aspect_cap, grid, info_delay, reaction};
 
 /// 一列車自己跑（前面沒有車）的紀錄，每 DT 一筆；時間 0 是從第一站開走
 pub struct Run {
+    /// 每一步結束時的狀態
     pub states: Vec<State>,
     /// 每一站的到站、離站時刻；第一站是 0
     pub arrive: Vec<f64>,
+    /// 每一站的離站時刻（秒）
     pub depart: Vec<f64>,
 }
 
@@ -20,8 +22,10 @@ pub fn end_of_line(p: &Params) -> f64 {
     (p.stations - 1) as f64 * p.spacing + p.length + p.margin.max(p.gap) + 50.0
 }
 
+/// 單次模擬最多走幾步
 pub const MAX_STEPS: usize = 200_000;
 
+/// 前面沒有車時，一班車照停站跑完全程
 pub fn free_run(p: &Params, brk: &Braking) -> Run {
     let end = end_of_line(p);
     let mut s = State::default();
@@ -66,7 +70,9 @@ impl Run {
 /// 最小班距與卡住的位置
 #[derive(Clone, Copy, Debug)]
 pub struct Headway {
+    /// 最小班距（秒）
     pub seconds: f64,
+    /// 卡住班距的位置（m）
     pub at: f64,
 }
 

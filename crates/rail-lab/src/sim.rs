@@ -5,15 +5,20 @@ use crate::motion::{Braking, DT, Limits, State, step};
 use crate::params::Params;
 use crate::signal::{Authority, Mode, authority, grid, info_delay, reaction};
 
+/// 模擬中的一班車
 pub struct Train {
+    /// 目前的運動狀態
     pub state: State,
     /// 有沒有在線上：前一班離開起點之前，後車還不能進來
     pub present: bool,
+    /// 是否已經開出模型
     pub gone: bool,
     next: usize,
     leave: f64,
     held: Authority,
+    /// 每一站的到站時刻（秒）
     pub arrive: Vec<f64>,
+    /// 每一站的離站時刻（秒）
     pub depart: Vec<f64>,
 }
 

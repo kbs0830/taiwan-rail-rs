@@ -11,6 +11,7 @@
 use crate::net::{DAY, Graph, Stop, Walk};
 use std::collections::HashMap;
 
+/// 代表「到不了」的時刻
 pub const NEVER: i32 = i32::MAX;
 const NONE: u32 = u32::MAX;
 
@@ -48,6 +49,7 @@ impl Route {
 /// 停靠站的順序（連同運具）→ 走這個順序的（班次, 平移幾天）
 type Groups = HashMap<(u8, Vec<u32>), Vec<(u32, i32)>>;
 
+/// 由 `Graph` 建好的查詢索引
 pub struct Timetable {
     change: Vec<i32>,
     routes: Vec<Route>,
@@ -124,10 +126,12 @@ impl Timetable {
         Self { change: g.stations.iter().map(|s| s.change).collect(), routes, at, walks: closure(n, &g.walks) }
     }
 
+    /// 車站數
     #[must_use]
     pub fn stations(&self) -> usize {
         self.change.len()
     }
+    /// 路線數（停靠順序相同且不互相超車的班次算一條）
     #[must_use]
     pub fn routes(&self) -> usize {
         self.routes.len()
@@ -149,19 +153,30 @@ enum Via {
 /// 行程的一段
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Leg {
+    /// 步行
     Walk {
+        /// 起點車站
         from: u32,
+        /// 終點車站
         to: u32,
+        /// 出發時刻（秒）
         start: i32,
+        /// 抵達時刻（秒）
         end: i32,
     },
     /// `trip` 是 `Graph::trips` 的第幾筆、`day` 平移幾天；`on`、`off` 是那一班的第幾個停靠站
     Ride {
+        /// 班次在 `Graph::trips` 的索引
         trip: u32,
+        /// 班表平移了幾天
         day: i32,
+        /// 上車是該班次的第幾個停靠
         on: u32,
+        /// 下車是該班次的第幾個停靠
         off: u32,
+        /// 上車的停靠（時刻已平移）
         start: Stop,
+        /// 下車的停靠（時刻已平移）
         end: Stop,
     },
 }
