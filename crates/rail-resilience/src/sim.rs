@@ -596,11 +596,8 @@ impl<'a> Run<'a> {
                 continue;
             }
             let planned = leg.arr - other.arr;
-            if leg.dep < other.dep {
-                arr = arr.max(e.arr + p.follow);
-            } else if planned >= 0 {
-                arr = arr.max(e.arr + planned.min(p.follow));
-            }
+            // `planned` 是負的＝表定就在邊中間互換（插值誤差）：最多照樣提早這麼多，不能更多
+            arr = arr.max(e.arr + if leg.dep < other.dep { p.follow } else { planned.min(p.follow) });
         }
         arr
     }

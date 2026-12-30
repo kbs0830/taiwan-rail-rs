@@ -231,3 +231,29 @@ fn physical_constraints_hold_on_a_busy_line() {
         }
     }
 }
+
+#[test]
+fn a_planned_mid_edge_overlap_does_not_grow_under_an_incident() {
+    // 同向、同一段：Y 晚 60 秒開、表定早 100 秒到（插值誤差的那種重疊）
+    let net = line(false);
+    let trains = [
+        train(1, false, &[(0, 100, 100), (1, 700, 700)]),
+        train(2, false, &[(0, 160, 160), (1, 600, 600)]),
+    ];
+    let params = Params::default();
+    let model = Model::new(&net, &trains, params);
+    let slow = Some(Incident {
+        edge: 0,
+        effect: Effect::Slow,
+        start: 0,
+        duration: 3600,
+    });
+    for strategy in ALL {
+        // 沒有事故：照表定，不因為重疊而誤點
+        assert_eq!(model.times(None, strategy)[1][0], Some((160, 600)));
+        // 半速：X 1240 到；Y 最多照表定的重疊提早 100 秒，不能自己全速穿過去
+        let at = model.times(slow, strategy);
+        assert_eq!((at[0][0], at[1][0]), (Some((100, 1240)), Some((160, 1140))), "{strategy:?}");
+        assert!(violations(&net, &model, params, slow, strategy).is_empty());
+    }
+}

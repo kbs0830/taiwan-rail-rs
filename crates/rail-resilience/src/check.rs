@@ -52,11 +52,10 @@ pub fn violations(net: &Network, model: &Model, params: Params, incident: Option
                     if y.t - x.t < need {
                         bad.push(format!("邊 {edge}：車 {} 跟車 {} 的進入間隔 {} < {need}", y.train, x.train, y.t - x.t));
                     }
-                    if dep < 0 || arr >= 0 {
-                        let need = if dep < 0 { params.follow } else { arr.min(params.follow) };
-                        if y.arr - x.arr < need {
-                            bad.push(format!("邊 {edge}：車 {} 跟車 {} 的到達間隔 {} < {need}", y.train, x.train, y.arr - x.arr));
-                        }
+                    // 表定互換的（`arr` 是負的）也要查：可以照表定提早，不能更多
+                    let need = if dep < 0 { params.follow } else { arr.min(params.follow) };
+                    if y.arr - x.arr < need {
+                        bad.push(format!("邊 {edge}：車 {} 跟車 {} 的到達間隔 {} < {need}", y.train, x.train, y.arr - x.arr));
                     }
                 } else {
                     // 單線對向：前車到了才能進
