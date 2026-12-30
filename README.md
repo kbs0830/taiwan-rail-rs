@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-三個彼此獨立的鐵道計算引擎，純 Rust（edition 2024）、沒有任何第三方套件，可以原生執行，也可以編成 WebAssembly 在瀏覽器裡跑。
+三個彼此獨立的鐵道計算引擎，純 Rust（edition 2024）、函式庫本身沒有任何第三方相依（基準測試用的 Criterion 只在開發時下載），可以原生執行，也可以編成 WebAssembly 在瀏覽器裡跑。
 
 | crate | 做什麼 | 線上互動展示 |
 |---|---|---|
@@ -63,6 +63,30 @@ const output = new Float32Array(x.memory.buffer, x.output(), length); // 排列�
 | `transit_raptor.wasm` | 86,168 | 33,695 |
 
 `rail-lab` 的計算時間（i7-12700，Node 26 跑同一份 wasm，中位數）：節能駕駛一次求解約 5～10 毫秒；快慢車待避 6 班、6 站的完整比較約 0.18 秒。手機沒有量。
+
+### 原生微基準
+
+```sh
+cargo bench --workspace
+```
+
+2026-12-31，i7-12700、Windows 11、rustc 1.100.1、Criterion 0.8 的中位估計。全部是合成資料；量的時候機器上還有別的工作，同一個項目兩次之間差過 20%，只能看量級。`rail-lab` 用的是跟 WASM 一樣的 `opt-level = "s"`。
+
+| 項目 | 內容 | 時間 |
+|---|---|---:|
+| `lab/simulate_moving` | 移動閉塞，7 班車、11,887 步 | 5.2 ms |
+| `lab/scenario` | 三種閉塞的完整情境 | 19 ms |
+| `lab/eco_scenario` | 節能駕駛的完整比較 | 65 ms |
+| `resilience/wire_decode` | 276 邊、300 班的班表檔 | 61 µs |
+| `resilience/model_new` | 展開上面那份班表 | 5.2 ms |
+| `resilience/closure_overtake` | 封閉 1 小時，「可超過」 | 50 ms |
+| `resilience/closure_strict` | 同上，「完全不調度」 | 8.1 ms |
+| `resilience/closure_express_first` | 同上，「快車優先」 | 9.0 ms |
+| `raptor/wire_decode` | 240 站、960 班的班表檔 | 277 µs |
+| `raptor/timetable_new` | 同一份班表建索引 | 298 µs |
+| `raptor/query` | 單一起點查到全部 240 站 | 6.2 µs |
+
+二進位解碼器另有固定種子的畸形輸入測試（`cargo test` 就會跑）與 `fuzz/` 的 cargo-fuzz 目標（CI 跑，需要 nightly）。
 
 檢查方式（含隨機合成網路對照另一套獨立演算法）寫在各 `MODEL.md` 與 `tests/`。
 

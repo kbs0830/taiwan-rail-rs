@@ -5,13 +5,21 @@
 //! ｜行車模式（停靠模式、每段的行車、停站）｜班次（行車模式的差、發車時刻的差、車次）。時間單位是 30 秒。
 //! 停靠與行車模式各只存一次：捷運一天幾百班，多半只差發車時刻。
 
-use crate::net::{Graph, Station, Stop, Trip, Walk};
+use crate::net::{DAY, Graph, Station, Stop, Trip, Walk};
 use std::collections::BTreeMap;
 
 /// 時間的最小單位（秒）。台鐵時刻表精確到半分鐘
 pub const TICK: i32 = 30;
 /// 第一個數字：格式版本
 const FORMAT: u32 = 1;
+
+/// `decode` 收的上限。超過就當成壞檔。
+/// 站數：步行邊補成閉包最多是站數的平方
+pub const MAX_STATIONS: usize = 5_000;
+/// 展開後所有班次的停靠數總和：很多班次共用一個很長的停靠模式時，幾百 KB 可以展開成幾十億筆
+pub const MAX_STOPS: usize = 2_000_000;
+/// 到、開時刻（秒，30 天）。轉乘與步行時間另外限一天。再大的話後面相加會溢位
+pub const MAX_TIME: i32 = 30 * DAY;
 
 struct Out(Vec<u8>);
 impl Out {
@@ -125,7 +133,11 @@ impl In<'_> {
         for shift in (0..35).step_by(7) {
             let (&b, rest) = self.0.split_first()?;
             self.0 = rest;
-            v |= u32::from(b & 0x7f).checked_shl(shift)?;
+            // 第五個位元組只剩 4 位元放得下
+            if shift == 28 && b > 0x0f {
+                return None;
+            }
+            v |= u32::from(b & 0x7f) << shift;
             if b < 0x80 {
                 return Some(v);
             }
@@ -146,7 +158,8 @@ impl In<'_> {
     }
 }
 
-/// 讀回班表。車站只有 `change`（站名、座標在 JSON 裡，由頁面讀）；第一站的到站時刻當成等於發車
+/// 讀回班表。車站只有 `change`（站名、座標在 JSON 裡，由頁面讀）；第一站的到站時刻當成等於發車。
+/// 格式不對或超過上面的上限回 None
 #[must_use]
 pub fn decode(bytes: &[u8]) -> Option<Graph> {
     let (head, rest) = bytes.split_first_chunk::<4>()?;
@@ -154,19 +167,20 @@ pub fn decode(bytes: &[u8]) -> Option<Graph> {
     if r.u()? != FORMAT {
         return None;
     }
-    let n = r.len()?;
+    let n = r.len().filter(|&n| n <= MAX_STATIONS)?;
     let known = |s: u32| ((s as usize) < n).then_some(s);
     let mut g = Graph::default();
     for _ in 0..n {
-        let change = r.time()?;
+        let change = r.time().filter(|&s| s <= DAY)?;
         g.stations.push(Station { system: 0, code: String::new(), zh: String::new(), lon: 0.0, lat: 0.0, place: crate::net::Place::Exact, change });
     }
     for _ in 0..r.len()? {
-        g.walks.push(Walk { from: known(r.u()?)?, to: known(r.u()?)?, seconds: r.time()? });
+        g.walks.push(Walk { from: known(r.u()?)?, to: known(r.u()?)?, seconds: r.time().filter(|&s| s <= DAY)? });
     }
     let mut patterns = Vec::new();
     for _ in 0..r.len()? {
-        let system = u8::try_from(r.u()?).ok()?;
+        // 查詢的運具遮罩是 32 位元
+        let system = u8::try_from(r.u()?).ok().filter(|&s| s < 32)?;
         let mut last = 0i32;
         let mut stops = Vec::new();
         for _ in 0..r.len()? {
@@ -181,25 +195,27 @@ pub fn decode(bytes: &[u8]) -> Option<Graph> {
     let mut profiles = Vec::new();
     let mut last = 0usize;
     for _ in 0..r.len()? {
-        last += r.u()? as usize;
+        last = last.checked_add(r.u()? as usize)?;
         let legs = (0..(patterns.get(last)?.1.len() - 1) * 2).map(|_| r.time()).collect::<Option<Vec<_>>>()?;
         profiles.push((last, legs));
     }
     let (mut a, mut b) = (0usize, 0i32);
+    let mut total = 0usize;
     for _ in 0..r.len()? {
         let step = r.u()? as usize;
-        a += step;
+        a = a.checked_add(step)?;
         b = if step == 0 { b } else { 0 }.checked_add(r.i()?)?;
         let len = r.len()?;
         let (no, rest) = r.0.split_at_checked(len)?;
         r.0 = rest;
         let (pattern, legs) = profiles.get(a)?;
         let (system, stops) = &patterns[*pattern];
-        let mut now = b.checked_mul(TICK)?;
+        total = total.checked_add(stops.len()).filter(|&t| t <= MAX_STOPS)?;
+        let mut now = b.checked_mul(TICK).filter(|t| (-MAX_TIME..=MAX_TIME).contains(t))?;
         let mut list = vec![Stop { station: stops[0], arr: now, dep: now }];
         for (&station, leg) in stops[1..].iter().zip(legs.as_chunks::<2>().0) {
             let arr = now.checked_add(leg[0])?;
-            now = arr.checked_add(leg[1])?;
+            now = arr.checked_add(leg[1]).filter(|&t| t <= MAX_TIME)?;
             list.push(Stop { station, arr, dep: now });
         }
         g.trips.push(Trip { system: *system, no: String::from_utf8(no.to_vec()).ok()?, stops: list });

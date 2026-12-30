@@ -1,0 +1,31 @@
+# Coverage-guided fuzzing of the two binary decoders (cargo-fuzz, nightly). Not part of the main workspace.
+[package]
+name = "taiwan-rail-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+rail-resilience = { path = "../crates/rail-resilience" }
+transit-raptor = { path = "../crates/transit-raptor" }
+
+[[bin]]
+name = "resilience_wire"
+path = "fuzz_targets/resilience_wire.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "raptor_wire"
+path = "fuzz_targets/raptor_wire.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+members = ["."]

@@ -179,6 +179,10 @@ pub struct Search {
     marked: Vec<u32>,
     is_marked: Vec<bool>,
     touched: Vec<u32>,
+    /// `marked` 的另一塊緩衝，兩塊輪流用，不必每一輪重新配置
+    spare: Vec<u32>,
+    /// `walk` 的起點暫存
+    starts: Vec<(u32, i32)>,
 }
 
 impl Search {
@@ -198,6 +202,7 @@ impl Search {
         self.is_marked.clear();
         self.is_marked.resize(n, false);
         self.marked.clear();
+        self.spare.clear();
         self.improve(0, origin, depart, Via::Start);
         self.walk(t, 0);
 
@@ -207,7 +212,8 @@ impl Search {
             self.arrive.resize(n * self.rounds, NEVER);
             self.via.resize(n * self.rounds, Via::Start);
             self.touched.clear();
-            for s in std::mem::take(&mut self.marked) {
+            std::mem::swap(&mut self.marked, &mut self.spare);
+            for &s in &self.spare {
                 self.is_marked[s as usize] = false;
                 for &(r, p) in &t.at[s as usize] {
                     let first = &mut self.queue[r as usize];
@@ -217,13 +223,17 @@ impl Search {
                     *first = p.min(*first);
                 }
             }
-            for r in std::mem::take(&mut self.touched) {
+            self.spare.clear();
+            let mut touched = std::mem::take(&mut self.touched);
+            for &r in &touched {
                 let from = std::mem::replace(&mut self.queue[r as usize], NONE) as usize;
                 let route = &t.routes[r as usize];
                 if mask >> route.system & 1 == 1 {
                     self.ride(t, r, from, k, (k == 1).then_some(origin));
                 }
             }
+            touched.clear();
+            self.touched = touched;
             self.walk(t, k);
         }
         // 最後一輪一定是空的
@@ -268,14 +278,17 @@ impl Search {
 
     /// 從這一輪搭車（或起點）改進的站走出去
     fn walk(&mut self, t: &Timetable, k: usize) {
-        let starts: Vec<(u32, i32)> = self.marked.iter().map(|&s| (s, self.arrive[k * self.n + s as usize])).collect();
-        for (s, at) in starts {
+        let mut starts = std::mem::take(&mut self.starts);
+        starts.clear();
+        starts.extend(self.marked.iter().map(|&s| (s, self.arrive[k * self.n + s as usize])));
+        for &(s, at) in &starts {
             for &(to, seconds) in &t.walks[s as usize] {
                 if at + seconds < self.best[to as usize] {
                     self.improve(k, to, at + seconds, Via::Walk { from: s });
                 }
             }
         }
+        self.starts = starts;
     }
 
     /// 最多搭幾次車

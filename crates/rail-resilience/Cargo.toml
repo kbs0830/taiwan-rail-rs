@@ -16,3 +16,11 @@ cli = []
 
 [lints]
 workspace = true
+
+# Benchmarks only; the library itself has no third-party dependencies.
+[dev-dependencies]
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "resilience"
+harness = false

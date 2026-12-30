@@ -2,7 +2,7 @@
 
 [中文](README.md)
 
-Three independent railway engines in pure Rust (edition 2024), with no third-party dependencies. Each runs natively or as WebAssembly in the browser.
+Three independent railway engines in pure Rust (edition 2024). The libraries have no third-party dependencies (Criterion is a development dependency for benchmarks only). Each runs natively or as WebAssembly in the browser.
 
 | crate | What it does | Interactive demo (in Chinese) |
 |---|---|---|
@@ -56,6 +56,30 @@ Size of the release build above, rustc 1.100.1, 2026-12-28 (other versions diffe
 | `transit_raptor.wasm` | 86,168 | 33,695 |
 
 `rail-lab` on an i7-12700, same wasm in Node 26, median: one eco-driving solve about 5 to 10 ms; the full overtaking comparison for 6 trains and 6 stations about 0.18 s. Not measured on phones.
+
+### Native microbenchmarks
+
+```sh
+cargo bench --workspace
+```
+
+Criterion 0.8 median estimates, 2026-12-31, i7-12700, Windows 11, rustc 1.100.1. All inputs are synthetic. Other work was running on the machine and the same benchmark varied by up to 20% between runs, so read these as orders of magnitude. `rail-lab` is built with the same `opt-level = "s"` as its WebAssembly.
+
+| benchmark | what | time |
+|---|---|---:|
+| `lab/simulate_moving` | moving block, 7 trains, 11,887 steps | 5.2 ms |
+| `lab/scenario` | full scenario, three block systems | 19 ms |
+| `lab/eco_scenario` | full eco-driving comparison | 65 ms |
+| `resilience/wire_decode` | timetable file, 276 edges and 300 trains | 61 µs |
+| `resilience/model_new` | expanding that timetable | 5.2 ms |
+| `resilience/closure_overtake` | 1 hour closure, overtaking allowed | 50 ms |
+| `resilience/closure_strict` | same, strict order | 8.1 ms |
+| `resilience/closure_express_first` | same, expresses first | 9.0 ms |
+| `raptor/wire_decode` | timetable file, 240 stations and 960 trips | 277 µs |
+| `raptor/timetable_new` | indexing that timetable | 298 µs |
+| `raptor/query` | one origin to all 240 stations | 6.2 µs |
+
+The binary decoders also have seeded hostile-input tests (run by `cargo test`) and cargo-fuzz targets in `fuzz/` (run in CI, nightly toolchain).
 
 ## License, citation, contributing
 
